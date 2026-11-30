@@ -111,8 +111,8 @@ async function api(accion, extra = {}) {
 }
 
 function detalle(p) {
-  if (p.total) return `${p.total} piezas en ${p.dias} días · pago único`;
-  return `${p.por_semana} piezas por semana · se cobra cada mes`;
+  if (p.total) return `${p.total} piezas en ${p.dias} días · pago único, una sola vez por cliente`;
+  return `${p.por_semana} piezas por semana${p.carruseles ? ` + ${p.carruseles} carruseles de regalo` : ''} · se cobra cada mes`;
 }
 
 (async () => {

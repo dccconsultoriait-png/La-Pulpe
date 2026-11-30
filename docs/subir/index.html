@@ -315,6 +315,9 @@ function pintarCupo() {
     $('cupo').innerHTML = c.quedan > 0
       ? `Te quedan <b>${c.quedan} de ${c.limite}</b> piezas${per}. Un video o una foto es 1 pieza, un carrusel son 2.`
       : `Ya usaste tus <b>${c.limite}</b> piezas${per}. Lo que subas ahora lo editamos ${c.semanal ? 'desde el lunes' : 'cuando renueves'}.`;
+    if (c.carruseles_incluidos) $('cupo').innerHTML += c.carruseles_quedan > 0
+      ? ` Además tenés <b>${c.carruseles_quedan} de ${c.carruseles_incluidos}</b> carruseles incluidos esta semana, que no descuentan piezas.`
+      : ` Ya usaste los ${c.carruseles_incluidos} carruseles incluidos de esta semana.`;
   }
   const regalos = (datos.regalos || []).filter(g => g.tipo === 'carrusel');
   $('regalo').hidden = !regalos.length;
