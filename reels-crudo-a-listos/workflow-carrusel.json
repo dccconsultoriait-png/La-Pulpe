@@ -1,5 +1,5 @@
 {
-  "name": "La Pulpe - Carrusel de fotos v1",
+  "name": "La Pulpe - Carrusel de fotos v1.1",
   "nodes": [
     {
       "parameters": {
@@ -12,7 +12,7 @@
           ]
         }
       },
-      "id": "30fe1409-238f-4d05-8fce-78a0dca3ca5d",
+      "id": "13a2ddec-4ce0-4796-8394-ef7f79570eb9",
       "name": "Cada 10 minutos",
       "type": "n8n-nodes-base.scheduleTrigger",
       "typeVersion": 1.2,
@@ -23,7 +23,7 @@
     },
     {
       "parameters": {},
-      "id": "97e5074c-0974-4553-b6ae-88aed2978d9d",
+      "id": "fd04cce0-2a1b-4d2f-889a-11a25001fc0e",
       "name": "Probar a mano",
       "type": "n8n-nodes-base.manualTrigger",
       "typeVersion": 1,
@@ -34,9 +34,9 @@
     },
     {
       "parameters": {
-        "jsCode": "// === CONFIG CARRUSEL LA PULPE: carpetas y ajustes ===\n// Los datos del negocio (teléfono, Instagram, colores) están en Recursos/datos-negocio.json.\nconst CONFIG = {\n  carpeta_crudo_id: 'COMPLETAR_ID_CARPETA_CRUDO',\n  carpeta_feed_id: 'COMPLETAR_ID_CARPETA_LISTOS_FEED',\n  carpeta_edicion_id: 'COMPLETAR_ID_CARPETA_EDICION',\n  datos_negocio_id: 'COMPLETAR_ID_ARCHIVO_DATOS_NEGOCIO_JSON',\n  logo_id: 'COMPLETAR_ID_ARCHIVO_LOGO_PNG',\n  fuente_id: 'COMPLETAR_ID_ARCHIVO_FUENTE_TTF',\n  email_aviso: 'COMPLETAR@mail.com',\n  espera_min: 3,      // espera a que pasen 3 min sin fotos nuevas (así ya subieron todas)\n  max_fotos: 20,      // Instagram admite hasta 20 por carrusel\n  max_mb: 40,         // fotos más pesadas se ignoran\n};\nconst lote = Date.now().toString(36);\nreturn [{ json: {\n  ...CONFIG,\n  lote,\n  dir: `/home/node/.n8n-files/lapulpe/carrusel-${lote}`,\n  fecha: new Date().toISOString().slice(0, 10),\n}}];"
+        "jsCode": "// === CONFIG CARRUSEL LA PULPE: carpetas y ajustes ===\n// Los datos del negocio (teléfono, Instagram, colores) están en Recursos/datos-negocio.json.\nconst CONFIG = {\n  carpeta_crudo_id: 'COMPLETAR_ID_CARPETA_CRUDO',\n  carpeta_feed_id: 'COMPLETAR_ID_CARPETA_LISTOS_FEED',\n  carpeta_edicion_id: 'COMPLETAR_ID_CARPETA_EDICION',\n  datos_negocio_id: 'COMPLETAR_ID_ARCHIVO_DATOS_NEGOCIO_JSON',\n  logo_id: 'COMPLETAR_ID_ARCHIVO_LOGO_PNG',\n  fuente_id: 'COMPLETAR_ID_ARCHIVO_FUENTE_TTF',\n  email_aviso: 'COMPLETAR@mail.com',\n  supabase_url: 'https://smmmbtmhcceivjipnfxe.supabase.co',   // app Multiredes: para marcar el carrusel como listo\n  espera_min: 3,      // espera a que pasen 3 min sin fotos nuevas (así ya subieron todas)\n  max_fotos: 20,      // Instagram admite hasta 20 por carrusel\n  max_mb: 40,         // fotos más pesadas se ignoran\n};\nconst lote = Date.now().toString(36);\nreturn [{ json: {\n  ...CONFIG,\n  lote,\n  dir: `/home/node/.n8n-files/lapulpe/carrusel-${lote}`,\n  fecha: new Date().toISOString().slice(0, 10),\n}}];"
       },
-      "id": "f639d15e-51aa-4351-9da0-f7ff318ed1b2",
+      "id": "796ecf3b-4927-4175-9cea-92c8caa8a6ab",
       "name": "Config Carrusel",
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
@@ -58,7 +58,7 @@
           ]
         }
       },
-      "id": "b7b2ddb4-405e-450e-8819-d5b308d168fe",
+      "id": "2859e282-fd91-4146-87b8-4e33a2bbc6b2",
       "name": "Buscar fotos en Crudo",
       "type": "n8n-nodes-base.googleDrive",
       "typeVersion": 3,
@@ -77,7 +77,7 @@
       "parameters": {
         "jsCode": "// Agrupa las fotos de Crudo en carruseles y elige uno que ya terminó de subirse.\n// Fotos llamadas \"... carrusel-01.jpg\", \"... carrusel-02.jpg\" van juntas (mismo comienzo de nombre).\n// Fotos sueltas (sin \"carrusel-NN\") se juntan en un solo carrusel, por orden de subida.\nconst cfg = $('Config Carrusel').first().json;\nconst ahora = Date.now();\nconst grupos = {};\nfor (const it of $input.all()) {\n  const f = it.json;\n  if (!f.id || !String(f.mimeType || '').startsWith('image/')) continue;\n  if (Number(f.size || 0) > cfg.max_mb * 1024 * 1024) continue;\n  const m = String(f.name || '').match(/^(.*?)[\\s_-]*carrusel[\\s_-]*(\\d+)/i);\n  const clave = m ? m[1].trim() || 'carrusel' : '(fotos sueltas)';\n  const creado = Date.parse(f.createdTime || f.modifiedTime || '') || ahora;\n  (grupos[clave] = grupos[clave] || []).push({\n    id: f.id, nombre: f.name, mime: f.mimeType, creado,\n    orden: m ? Number(m[2]) : creado,\n    descripcion: String(f.description || '').trim(),\n  });\n}\nconst listos = Object.entries(grupos)\n  .map(([clave, fotos]) => ({ clave, fotos, ultimo: Math.max(...fotos.map(x => x.creado)), primero: Math.min(...fotos.map(x => x.creado)) }))\n  .filter(g => ahora - g.ultimo >= cfg.espera_min * 60 * 1000)   // nadie subió nada en los últimos minutos\n  .sort((a, b) => a.primero - b.primero);\nif (!listos.length) return [];                                      // nada listo: el flujo termina acá sin error\nconst g = listos[0];\nconst fotos = g.fotos.sort((a, b) => a.orden - b.orden || a.creado - b.creado).slice(0, cfg.max_fotos);\nconst descripcion = fotos.map(x => x.descripcion).find(Boolean) || '';\nreturn [{ json: { grupo: g.clave, total: fotos.length, descripcion, fotos } }];"
       },
-      "id": "e251aa15-1980-4066-934b-b77b9f26458a",
+      "id": "13d911ec-ca8d-4622-89f8-ea860df7548c",
       "name": "Elegir carrusel",
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
@@ -90,7 +90,7 @@
       "parameters": {
         "command": "=mkdir -p \"{{ $('Config Carrusel').first().json.dir }}\""
       },
-      "id": "7c0b43f7-c11c-4906-9ff3-25ddce5c070f",
+      "id": "0d907f9d-1edf-4d9c-b6db-e8ba13caf1c5",
       "name": "Preparar carpeta de trabajo",
       "type": "n8n-nodes-base.executeCommand",
       "typeVersion": 1,
@@ -109,7 +109,7 @@
         },
         "options": {}
       },
-      "id": "fc8b88dd-b12a-45c8-9074-d02cdce65f5f",
+      "id": "c0585c15-61a0-49d0-b7f5-1c71fc574015",
       "name": "Bajar datos del negocio",
       "type": "n8n-nodes-base.googleDrive",
       "typeVersion": 3,
@@ -128,7 +128,7 @@
       "parameters": {
         "jsCode": "// === Datos del negocio: se leen de datos-negocio.json (Drive) en cada video ===\n// Para cambiar teléfono, Instagram, hashtags, etc., se edita ese archivo, no n8n.\nconst salida = [];\nconst items = $input.all();\nfor (let i = 0; i < items.length; i++) {\n  const buf = await this.helpers.getBinaryDataBuffer(i, 'data');\n  let d;\n  try { d = JSON.parse(buf.toString('utf8').replace(/^﻿/, '')); }\n  catch (e) { throw new Error('datos-negocio.json tiene un error de formato (revisá comas y comillas): ' + e.message); }\n  if (!d.nombre) throw new Error('Falta \"nombre\" en datos-negocio.json');\n  d.hashtags_base = Array.isArray(d.hashtags_base) ? d.hashtags_base : [];\n  // Pie fijo del caption: lo agregamos nosotros, no Claude, para que el teléfono nunca salga mal\n  d.pie_caption = [\n    d.telefono_reservas ? `📞 Reservas: ${d.telefono_reservas}` : '',\n    d.direccion ? `📍 ${d.direccion}` : '',\n    d.horario ? `🕛 ${d.horario}` : '',\n  ].filter(Boolean).join('\\n');\n  const hex = (c, def) => (/^#?[0-9a-fA-F]{6}$/.test(String(c || '')) ? String(c).replace('#', '') : def);\n  d.ff_marco = '0x' + hex(d.color_marco, 'F3EBDD');   // formato de color para FFmpeg\n  d.ff_texto = '0x' + hex(d.color_texto, '1A1A1A');\n  salida.push({ json: d, pairedItem: { item: i } });\n}\nreturn salida;"
       },
-      "id": "60eeec70-7fbe-408d-b084-654ff12fd7e5",
+      "id": "fc44767f-0c06-406c-8c28-bfaf87d97058",
       "name": "Datos del negocio",
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
@@ -147,7 +147,7 @@
         },
         "options": {}
       },
-      "id": "9cd711ee-2526-4e91-8c75-fc0daf5e937b",
+      "id": "4b2207d7-1e5b-4897-b0ed-e57c79a148bc",
       "name": "Bajar logo",
       "type": "n8n-nodes-base.googleDrive",
       "typeVersion": 3,
@@ -169,7 +169,7 @@
         "dataPropertyName": "data",
         "options": {}
       },
-      "id": "4a25f258-f6cb-4b7d-a910-d670e9edad0c",
+      "id": "afa4ed3f-a6d7-48db-bb48-338de633a55f",
       "name": "Guardar logo en disco",
       "type": "n8n-nodes-base.readWriteFile",
       "typeVersion": 1,
@@ -188,7 +188,7 @@
         },
         "options": {}
       },
-      "id": "3db0e2fb-544a-4568-bc3b-f2c956b171d5",
+      "id": "9d5e6537-f092-405c-96b6-c0d0665bccc8",
       "name": "Bajar fuente",
       "type": "n8n-nodes-base.googleDrive",
       "typeVersion": 3,
@@ -210,7 +210,7 @@
         "dataPropertyName": "data",
         "options": {}
       },
-      "id": "3388bfa9-79c6-4f4f-8435-3d50f30d5f0c",
+      "id": "6a24b076-e477-48a4-afae-952e221ede42",
       "name": "Guardar fuente en disco",
       "type": "n8n-nodes-base.readWriteFile",
       "typeVersion": 1,
@@ -223,7 +223,7 @@
       "parameters": {
         "jsCode": "// Una fila por foto, con los textos de la banda de abajo de cada placa\nconst cfg = $('Config Carrusel').first().json;\nconst d = $('Datos del negocio').first().json;\nconst sel = $('Elegir carrusel').first().json;\nconst b64 = t => Buffer.from(String(t || ''), 'utf8').toString('base64');\nreturn sel.fotos.map((f, i) => {\n  const n = i + 1, nn = String(n).padStart(2, '0');\n  const ultima = n === sel.total && sel.total > 1;\n  const ext = f.mime === 'image/png' ? 'png' : (f.mime === 'image/webp' ? 'webp' : 'jpg');\n  return { json: {\n    file_id: f.id, nombre_original: f.nombre, n, total: sel.total,\n    ruta: `${cfg.dir}/foto-${nn}.${ext}`,\n    placa: `${cfg.dir}/placa-${nn}.jpg`,\n    mini: `${cfg.dir}/mini-${nn}.jpg`,\n    // última placa: reservas; las demás: Instagram\n    linea1_b64: b64(ultima ? (d.historia_linea_1 || ('RESERVAS ' + (d.telefono_reservas || ''))) : (d.instagram || d.nombre)),\n    linea2_b64: b64(d.horario || ''),\n    contador_b64: b64(`${n}/${sel.total}`),\n    l1_size: ultima ? 34 : 30,\n  }};\n});"
       },
-      "id": "16686d00-0b30-45cb-84ea-ea68204ed3f6",
+      "id": "91bc0d57-f904-40e5-809c-c575170b2ba0",
       "name": "Una foto por item",
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
@@ -242,7 +242,7 @@
         },
         "options": {}
       },
-      "id": "b46917e4-b4e3-451f-972f-06db0745ecb3",
+      "id": "c0d544d4-4f7f-479b-b48d-d6aff163bf98",
       "name": "Bajar foto",
       "type": "n8n-nodes-base.googleDrive",
       "typeVersion": 3,
@@ -264,7 +264,7 @@
         "dataPropertyName": "data",
         "options": {}
       },
-      "id": "9659e099-6cb2-4315-b7ed-6317d2c363c8",
+      "id": "6121ef84-dbd0-4bc2-9043-f702ed909b27",
       "name": "Guardar foto en disco",
       "type": "n8n-nodes-base.readWriteFile",
       "typeVersion": 1,
@@ -278,7 +278,7 @@
         "executeOnce": false,
         "command": "={{ (() => {\n  // PLACA 4:5 (1080x1350): la foto entera (con fondo desenfocado de la misma foto), marco crema,\n  // banda de abajo con logo, Instagram/horario (o RESERVAS en la última) y el número de placa.\n  const c = $('Config Carrusel').first().json;\n  const d = $('Datos del negocio').first().json;\n  const f = $('Una foto por item').item.json;\n  const nn = String(f.n).padStart(2, '0');\n  const W = 1000, H = 1170;\n  const fill = `split[a][b];[a]scale=${W}:${H}:force_original_aspect_ratio=increase,crop=${W}:${H},boxblur=24:2,eq=brightness=-0.06[bg];[b]scale=${W}:${H}:force_original_aspect_ratio=decrease[fg];[bg][fg]overlay=(W-w)/2:(H-h)/2,setsar=1`;\n  const font = `fontfile=${c.dir}/fuente.ttf:expansion=none:fontcolor=${d.ff_texto}`;\n  const txt = (nombre, b64) => `printf '%s' '${b64}' | base64 -d > \"${c.dir}/${nombre}.txt\" && `;\n  const fc = `[0:v]${fill}[foto];[2:v][foto]overlay=40:40[a];[1:v]scale=-1:100,colorkey=0xFFFFFF:0.12:0.08[lg];[a][lg]overlay=40:1228[b];` +\n    `[b]drawtext=${font}:textfile=${c.dir}/l1-${nn}.txt:fontsize=${f.l1_size}:x=170:y=1240,` +\n    `drawtext=${font}:textfile=${c.dir}/l2-${nn}.txt:fontsize=24:x=170:y=1288,` +\n    `drawtext=${font}:textfile=${c.dir}/n-${nn}.txt:fontsize=30:x=w-text_w-44:y=1262[out]`;\n  return txt(`l1-${nn}`, f.linea1_b64) + txt(`l2-${nn}`, f.linea2_b64) + txt(`n-${nn}`, f.contador_b64) +\n    `ffmpeg -hide_banner -loglevel error -y -i \"${f.ruta}\" -i \"${c.dir}/logo.png\" -f lavfi -i color=c=${d.ff_marco}:s=1080x1350:d=1` +\n    ` -filter_complex \"${fc}\" -map \"[out]\" -frames:v 1 -q:v 2 \"${f.placa}\"` +\n    ` && ffmpeg -hide_banner -loglevel error -y -i \"${f.ruta}\" -vf \"scale='min(768,iw)':-2\" -frames:v 1 -q:v 5 \"${f.mini}\"`;\n})() }}"
       },
-      "id": "6679c216-0590-43ef-addb-365f0b1a30f0",
+      "id": "1f798e20-a6e9-4dda-bb73-975469b3d917",
       "name": "Armar placa (FFmpeg)",
       "type": "n8n-nodes-base.executeCommand",
       "typeVersion": 1,
@@ -293,7 +293,7 @@
         "fileSelector": "={{ $('Una foto por item').item.json.mini }}",
         "options": {}
       },
-      "id": "5d86bbd0-15fc-4902-b48b-788ab5979018",
+      "id": "bfd8ef11-7482-483b-99c3-85982ed02d8c",
       "name": "Leer miniaturas",
       "type": "n8n-nodes-base.readWriteFile",
       "typeVersion": 1,
@@ -306,7 +306,7 @@
       "parameters": {
         "jsCode": "// Arma UN pedido a Claude con todas las fotos (miniaturas) para escribir título y caption.\nconst d = $('Datos del negocio').first().json;\nconst sel = $('Elegir carrusel').first().json;\nconst items = $input.all();\nconst contenido = [];\nfor (let i = 0; i < items.length; i++) {\n  const buf = await this.helpers.getBinaryDataBuffer(i, 'data');\n  contenido.push({ type: 'text', text: `Foto ${i + 1} de ${items.length}:` });\n  contenido.push({ type: 'image', source: { type: 'base64', media_type: 'image/jpeg', data: buf.toString('base64') } });\n}\ncontenido.push({ type: 'text', text:\n  'Estas fotos van juntas en un carrusel de Instagram, en este orden.' +\n  (sel.descripcion ? `\\nNota de quien las subió: \"${sel.descripcion}\"` : '') +\n  '\\nEscribí el título, el texto de portada, el caption y los hashtags.' });\nconst pedido = {\n  model: 'claude-opus-5-5',\n  max_tokens: 4000,\n  fallbacks: 'default',\n  output_config: {\n    effort: 'low',\n    format: { type: 'json_schema', schema: {\n      type: 'object',\n      properties: {\n        titulo: { type: 'string' },\n        gancho: { type: 'string' },\n        caption: { type: 'string' },\n        hashtags: { type: 'array', items: { type: 'string' } },\n      },\n      required: ['titulo', 'gancho', 'caption', 'hashtags'],\n      additionalProperties: false,\n    }},\n  },\n  system: `Sos el community manager de ${d.nombre} (${d.descripcion}; rubro: ${d.rubro}; abre: ${d.horario}). Tono: ${d.tono}.\\n` +\n    'Mirás las fotos de un carrusel de Instagram (pueden traer textos escritos encima: usalos) y escribís:\\n' +\n    '- titulo: corto (máx. 8 palabras), para nombrar la carpeta.\\n' +\n    '- gancho: texto para la portada del carrusel, máx. 6 palabras, que invite a deslizar.\\n' +\n    '- caption: 2 a 4 oraciones para Instagram, con un llamado a la acción al final. Podés usar 1 o 2 emojis.\\n' +\n    '- hashtags: 3 a 6 hashtags relevantes en español, con #.\\n' +\n    'No escribas teléfono, dirección ni horario en el caption: se agregan solos al final. ' +\n    'REGLAS: no inventes precios, platos, promociones ni datos que no se vean en las fotos o en la nota.',\n  messages: [{ role: 'user', content: contenido }],\n};\nreturn [{ json: { pedido } }];"
       },
-      "id": "6bf85eb0-7818-4bc7-9bac-228e697c2ef8",
+      "id": "05985e5d-9f3c-4bb0-b86c-98f54ba5019b",
       "name": "Pedido a Claude",
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
@@ -345,7 +345,7 @@
           "timeout": 180000
         }
       },
-      "id": "83d4425b-bea5-46df-b21a-9dc0ae52c169",
+      "id": "c97ed477-72b4-4c71-a817-b43032803a80",
       "name": "Claude: caption del carrusel",
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.2,
@@ -364,7 +364,7 @@
       "parameters": {
         "jsCode": "const r = $input.first().json;\nif (r.stop_reason === 'refusal') throw new Error('Claude no quiso escribir este caption: revisá las fotos a mano');\nconst bloque = (r.content || []).find(b => b.type === 'text');\nif (!bloque) throw new Error('Claude no devolvió texto');\nconst t = JSON.parse(bloque.text);\nconst cfg = $('Config Carrusel').first().json;\nconst datos = $('Datos del negocio').first().json;\nconst hashtags = [...new Set([...(datos.hashtags_base || []), ...(t.hashtags || [])])].join(' ');\nconst limpio = String(t.titulo || 'carrusel').replace(/[\\\\/:*?\"<>|]/g, '').slice(0, 60).trim();\nconst palabras = String(t.gancho || t.titulo || datos.nombre).toUpperCase().split(/\\s+/).filter(Boolean);\nconst renglones = [];\nfor (const p of palabras) {\n  const ult = renglones[renglones.length - 1];\n  if (ult !== undefined && (ult + ' ' + p).length <= 18) renglones[renglones.length - 1] = ult + ' ' + p;\n  else renglones.push(p);\n}\nconst b64 = s => Buffer.from(String(s || ''), 'utf8').toString('base64');\nreturn [{ json: {\n  titulo: t.titulo,\n  gancho: t.gancho,\n  caption: [String(t.caption || '').trim(), datos.pie_caption].filter(Boolean).join('\\n\\n'),\n  hashtags,\n  nombre_carpeta: `${cfg.fecha} - Carrusel - ${limpio}`,\n  tapa_b64: b64(renglones.slice(0, 3).join('\\n')),\n  tapa_pie_b64: b64([datos.instagram, datos.telefono_reservas ? 'Reservas ' + datos.telefono_reservas : ''].filter(Boolean).join('  ·  ')),\n}}];"
       },
-      "id": "62e238a4-4330-46fb-9938-1beb1665f77b",
+      "id": "371b9fc2-a5e6-4cce-91b9-6a9523326275",
       "name": "Leer respuesta de Claude",
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
@@ -377,7 +377,7 @@
       "parameters": {
         "command": "={{ (() => {\n  // TAPA (placa 1): la primera foto con el título grande y el logo, igual que la portada de los reels\n  const c = $('Config Carrusel').first().json;\n  const d = $('Datos del negocio').first().json;\n  const r = $('Leer respuesta de Claude').first().json;\n  const f = $('Una foto por item').first().json;\n  const W = 1000, H = 1000;\n  const fill = `split[a][b];[a]scale=${W}:${H}:force_original_aspect_ratio=increase,crop=${W}:${H},boxblur=24:2,eq=brightness=-0.06[bg];[b]scale=${W}:${H}:force_original_aspect_ratio=decrease[fg];[bg][fg]overlay=(W-w)/2:(H-h)/2,setsar=1`;\n  const font = `fontfile=${c.dir}/fuente.ttf:expansion=none:fontcolor=${d.ff_texto}`;\n  const txt = (nombre, b64) => `printf '%s' '${b64}' | base64 -d > \"${c.dir}/${nombre}.txt\" && `;\n  const fc = `[0:v]${fill}[foto];[1:v]scale=220:-1,colorkey=0xFFFFFF:0.12:0.08[lg];[2:v][foto]overlay=40:40[a];[a][lg]overlay=W-w-40:1062[b];` +\n    `[b]drawtext=${font}:textfile=${c.dir}/tapa.txt:fontsize=56:line_spacing=8:x=40:y=1072,` +\n    `drawtext=${font}:textfile=${c.dir}/tapa_pie.txt:fontsize=24:x=40:y=1304[out]`;\n  return txt('tapa', r.tapa_b64) + txt('tapa_pie', r.tapa_pie_b64) +\n    `ffmpeg -hide_banner -loglevel error -y -i \"${f.ruta}\" -i \"${c.dir}/logo.png\" -f lavfi -i color=c=${d.ff_marco}:s=1080x1350:d=1` +\n    ` -filter_complex \"${fc}\" -map \"[out]\" -frames:v 1 -q:v 2 \"${f.placa}\"`;\n})() }}"
       },
-      "id": "ff4d35b1-739d-4ddd-815a-9ef2b5592d27",
+      "id": "d0b622a6-ba7b-435e-b072-0142132d833a",
       "name": "Hacer tapa (FFmpeg)",
       "type": "n8n-nodes-base.executeCommand",
       "typeVersion": 1,
@@ -402,7 +402,7 @@
         },
         "options": {}
       },
-      "id": "7050d697-3fa6-4321-b465-efdefef3041b",
+      "id": "efd7afe4-af6a-4fee-9555-532d123dffd4",
       "name": "Crear carpeta en Feed",
       "type": "n8n-nodes-base.googleDrive",
       "typeVersion": 3,
@@ -421,7 +421,7 @@
       "parameters": {
         "jsCode": "return $('Una foto por item').all().map(it => ({ json: {\n  placa: it.json.placa,\n  nombre: `${String(it.json.n).padStart(2, '0')}.jpg`,\n}}));"
       },
-      "id": "ca8e59bd-cdb2-4156-83fb-a75af43e84d2",
+      "id": "ecf7812a-64d2-4bcc-9609-5ad1cf0ff4e3",
       "name": "Una placa por item",
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
@@ -436,7 +436,7 @@
         "fileSelector": "={{ $json.placa }}",
         "options": {}
       },
-      "id": "cb62ef96-af9d-402b-8a13-6d0af5d13cd6",
+      "id": "06afffe9-fa25-4077-99a6-1354c2950f62",
       "name": "Leer placa",
       "type": "n8n-nodes-base.readWriteFile",
       "typeVersion": 1,
@@ -461,7 +461,7 @@
         "inputDataFieldName": "data",
         "options": {}
       },
-      "id": "28857723-1b72-4372-8b31-0788bf5a71fd",
+      "id": "1e62bb9c-b56d-4f1e-a5ef-277f1bf4bdec",
       "name": "Subir placa",
       "type": "n8n-nodes-base.googleDrive",
       "typeVersion": 3,
@@ -480,7 +480,7 @@
       "parameters": {
         "jsCode": "const c = $('Leer respuesta de Claude').first().json;\nconst sel = $('Elegir carrusel').first().json;\nconst txt = [\n  `TÍTULO: ${c.titulo}`,\n  '',\n  'CAPTION (copiar y pegar):',\n  c.caption,\n  '',\n  c.hashtags,\n  '',\n  `Subí las ${sel.total} placas en orden (01, 02, ...) como un solo carrusel.`,\n  `Fotos originales: ${sel.fotos.map(f => f.nombre).join(', ')}`,\n].join('\\n');\nreturn [{ json: {}, binary: { data: {\n  data: Buffer.from(txt, 'utf8').toString('base64'),\n  mimeType: 'text/plain',\n  fileName: '00 - caption.txt',\n}}}];"
       },
-      "id": "e4ef4d42-613e-45aa-ac45-5f886459c2bc",
+      "id": "e7b34ae1-0a29-49c5-afbe-bab7733da39b",
       "name": "Armar texto para publicar",
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
@@ -505,7 +505,7 @@
         "inputDataFieldName": "data",
         "options": {}
       },
-      "id": "89b43666-0671-4cd3-bbcb-0baf76f31195",
+      "id": "98066dad-b7ce-4c09-82aa-e73edd5dfcb7",
       "name": "Subir texto",
       "type": "n8n-nodes-base.googleDrive",
       "typeVersion": 3,
@@ -524,7 +524,7 @@
       "parameters": {
         "jsCode": "return $('Elegir carrusel').first().json.fotos.map(f => ({ json: { file_id: f.id } }));"
       },
-      "id": "2344160a-9855-4d1f-85ac-488fe6c668f1",
+      "id": "50db6ee6-4d46-4b88-b57e-7d521180b9cb",
       "name": "Fotos a mover",
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
@@ -552,7 +552,7 @@
           "mode": "id"
         }
       },
-      "id": "74dc44dc-7488-4e72-ac25-b23b86deb510",
+      "id": "6371b58e-ed00-4217-a058-a0ad95a6c890",
       "name": "Mover fotos a Edicion",
       "type": "n8n-nodes-base.googleDrive",
       "typeVersion": 3,
@@ -569,6 +569,64 @@
     },
     {
       "parameters": {
+        "url": "={{ $('Config Carrusel').first().json.supabase_url }}/rest/v1/reels?select=id,status&archivos=cs.{{ encodeURIComponent(JSON.stringify([{ file_id: $('Elegir carrusel').first().json.fotos[0].id }])) }}",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "supabaseApi",
+        "options": {
+          "timeout": 30000
+        }
+      },
+      "id": "062f12ec-d7e8-4fdd-b699-ffb0bee00eac",
+      "name": "Buscar pedido en la app",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        6160,
+        300
+      ],
+      "credentials": {
+        "supabaseApi": {
+          "id": "",
+          "name": "Supabase (clientes)"
+        }
+      },
+      "executeOnce": true,
+      "alwaysOutputData": true,
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $('Config Carrusel').first().json.supabase_url }}/rest/v1/rpc/terminar_foto",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "supabaseApi",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({\n  p_reel_id: $('Buscar pedido en la app').first().json.id || '00000000-0000-0000-0000-000000000000',\n  p_titulo: $('Leer respuesta de Claude').first().json.titulo,\n  p_caption: $('Leer respuesta de Claude').first().json.caption,\n  p_hashtags: $('Leer respuesta de Claude').first().json.hashtags,\n  p_salidas: $('Subir placa').all().map(p => ({ tipo: 'placa', n: parseInt(p.json.name, 10), file_id: p.json.id })).sort((a, b) => a.n - b.n)\n}) }}",
+        "options": {
+          "timeout": 30000
+        }
+      },
+      "id": "8ff4b860-4506-491c-97cf-6d91152d34b1",
+      "name": "Marcar listo en la app",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        6380,
+        300
+      ],
+      "credentials": {
+        "supabaseApi": {
+          "id": "",
+          "name": "Supabase (clientes)"
+        }
+      },
+      "executeOnce": true,
+      "alwaysOutputData": true,
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
         "sendTo": "={{ $('Config Carrusel').first().json.email_aviso }}",
         "subject": "=🖼️ Carrusel listo: {{ $('Leer respuesta de Claude').first().json.titulo }}",
         "emailType": "text",
@@ -577,12 +635,12 @@
           "appendAttribution": false
         }
       },
-      "id": "61101187-67c4-4e62-ac26-399cf682a35e",
+      "id": "1eb85dea-a351-4ff0-a9c0-4cb9ffe46da0",
       "name": "Avisar por mail",
       "type": "n8n-nodes-base.gmail",
       "typeVersion": 2.1,
       "position": [
-        6160,
+        6600,
         300
       ],
       "credentials": {
@@ -598,12 +656,12 @@
       "parameters": {
         "command": "=rm -rf \"{{ $('Config Carrusel').first().json.dir }}\""
       },
-      "id": "30823741-e802-4aea-b1ed-cce65ce6d5e5",
+      "id": "7a6b99bb-26ba-4646-a1f4-9409e1b63e91",
       "name": "Limpiar archivos temporales",
       "type": "n8n-nodes-base.executeCommand",
       "typeVersion": 1,
       "position": [
-        6380,
+        6820,
         300
       ],
       "executeOnce": true
@@ -919,6 +977,28 @@
       ]
     },
     "Mover fotos a Edicion": {
+      "main": [
+        [
+          {
+            "node": "Buscar pedido en la app",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Buscar pedido en la app": {
+      "main": [
+        [
+          {
+            "node": "Marcar listo en la app",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Marcar listo en la app": {
       "main": [
         [
           {

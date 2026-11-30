@@ -9,8 +9,8 @@ v1.2, 26 nov 2026: de cada video crudo salen 3 piezas con el mismo marco de marc
    - lo pasa a vertical 9:16 (1080×1920), lo corta a 90 s como máximo y empareja el volumen;
    - lo transcribe (Groq, Whisper) y le **quema subtítulos** grandes, de 4 palabras por bloque (ver `ejemplo-subtitulos.png`);
    - arma **3 piezas con la misma identidad** (color crema, tipografía serif y logo; ver `ejemplo-reel-historia-feed.png`):
-     - **Reel** 9:16, hasta 90 s: video entero con subtítulos, marco fino crema y el logo arriba a la derecha.
-     - **Historia** 9:16, hasta 15 s: banda crema arriba con el logo, el video en el medio con subtítulos, y abajo "RESERVAS 11 6683-2645" y "Domingos al mediodía · @paisanosyalmacenes".
+     - **Reel** 9:16, hasta 90 s (si es más largo, corta en una frase o pausa y cierra con fundido): video entero con subtítulos, marco fino crema y el logo arriba a la derecha.
+     - **Historia** 9:16, hasta 15 s (v1.3: corta al final de una frase o en una pausa, según los tiempos de la transcripción, y cierra con un fundido de imagen y sonido hacia el crema de 0,8 s; si el video dura menos, va entero): banda crema arriba con el logo, el video en el medio con subtítulos, y abajo "RESERVAS 11 6683-2645" y "Domingos al mediodía · @paisanosyalmacenes".
      - **Portada de feed** 4:5 (1080×1350, foto JPG): el mejor cuadro del video con marco crema, el título del reel y el logo. Sirve como posteo de foto, como primera imagen de un carrusel o como portada del reel en el perfil.
    - Claude escribe título, texto de portada, caption y hashtags, sin inventar precios ni fechas;
    - al final del caption agrega solo el teléfono de reservas, la dirección y el horario (los saca de `datos-negocio.json`, no los escribe Claude).
@@ -124,11 +124,13 @@ Recomendado: en Settings del flujo, poné un **Error Workflow** que te mande un 
 2. Claude mira todas las fotos (y la descripción del archivo en Drive, si tiene) y escribe título, texto de tapa, caption y hashtags. El teléfono, la dirección y el horario se agregan solos.
 3. La **placa 01 es la tapa**: primera foto con el título grande y el logo, igual que la portada de los reels.
 4. En `Listos/Feed` crea una carpeta `AAAA-MM-DD - Carrusel - <título>` con `01.jpg`… y `00 - caption.txt`.
-5. Mueve las fotos originales a `Edicion` y manda el mail de aviso.
+5. Mueve las fotos originales a `Edicion`, **avisa a la app Multiredes** (si las fotos vinieron de la página Subir, marca el pedido como Listo con sus placas) y manda el mail de aviso.
 
-**Para usarlo:** Import from file › `workflow-carrusel.json`; en **Config Carrusel** completá los IDs (los mismos de Crudo, Listos/Feed, Edicion y Recursos) y el mail; asigná las credenciales de Google Drive, Anthropic y Gmail (las mismas del flujo de reels); probalo con **Execute workflow** y después activalo. En **Probar a mano** no hace falta esperar a la hora.
+**Para usarlo:** Import from file › `workflow-carrusel.json`; en **Config Carrusel** completá los IDs (los mismos de Crudo, Listos/Feed, Edicion y Recursos) y el mail; asigná las credenciales de Google Drive, Anthropic y Gmail (las mismas del flujo de reels) y la de Supabase ("Supabase (clientes)", la misma del flujo de videos) en **Buscar pedido en la app** y **Marcar listo en la app**; si no la asignás, el carrusel sale igual pero la app no se entera; probalo con **Execute workflow** y después activalo. En **Probar a mano** no hace falta esperar a la hora.
 
 **Claude:** usa `claude-opus-5-5` con `fallbacks: "default"` (encabezado `anthropic-beta: server-side-fallback-2026-07-01`): si el filtro de seguridad rechaza un pedido, la API lo reintenta sola con otro modelo. Si tu cuenta devolviera error 400 por eso, borrá ese encabezado y la línea `fallbacks` del nodo "Pedido a Claude".
+
+Usá este flujo **o** el de fotos de la app (`fotos-todos-los-clientes.json`), no los dos activos a la vez: harían dos veces el mismo carrusel.
 
 Probado en un n8n 2.49.7 de prueba con fotos reales de La Pulpe: corre de punta a punta (Drive, Claude y Gmail simulados). ⚠️ Fotos de celular giradas solo por EXIF podrían salir de costado: si pasa, avisame.
 
