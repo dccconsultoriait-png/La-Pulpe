@@ -66,6 +66,10 @@ nav button[aria-selected=true]::after{content:"";position:absolute;left:30%;righ
 input[type=text],select{width:100%;font:16px Inter,sans-serif;padding:12px;border:1px solid #c3d6dc;border-radius:12px;background:#fff}
 #v-negocio small{color:var(--mut)}
 .ok{color:var(--ok);font-size:14px;margin-top:10px}
+.panel{background:#f3f8f9;border-radius:12px;padding:12px;margin-top:10px}
+.panel[hidden]{display:none}
+.panel textarea{min-height:110px}
+.panel .row{margin-top:10px}
 </style>
 </head>
 <body>
@@ -150,7 +154,18 @@ input[type=text],select{width:100%;font:16px Inter,sans-serif;padding:12px;borde
 const API = 'https://n8n-fg3m.srv2056463.hstgr.cloud/webhook/multiredes-api';
 
 // Guardar "Mi negocio" va directo a Supabase (función guardar_contexto, solo funciona con el link del cliente)
-const SB = 'https://smmmbtmhcceivjipnfxe.supabase.co/rest/v1/rpc/guardar_contexto';
+const SB_RPC = 'https://smmmbtmhcceivjipnfxe.supabase.co/rest/v1/rpc/';
+const SB = SB_RPC + 'guardar_contexto';
+const MAX_CAMBIOS = 2;
+async function rpc(nombre, cuerpo) {
+  const r = await fetch(SB_RPC + nombre, {method: 'POST',
+    headers: {'Content-Type': 'application/json', apikey: SB_KEY, Authorization: 'Bearer ' + SB_KEY},
+    body: JSON.stringify({p_token: token, ...cuerpo})});
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok || !j.ok) throw new Error(j.error || j.message || 'No se pudo guardar');
+  return j;
+}
+let editando = false, listosActuales = [];
 const SB_KEY = 'sb_publishable_yJEbP-D2AxCGDryw0C8Mag_GYdU1xAy';
 
 const $ = id => document.getElementById(id);
@@ -323,10 +338,12 @@ function pintarListas() {
   $('l-proc').innerHTML = proc.length ? proc.map(p => `
     <div class="item"><div class="t"><b>${NOMBRE[p.tipo] || 'Pedido'}${p.cantidad > 1 ? ' · ' + p.cantidad + ' fotos' : ''}</b>${chip(p, lleno)}</div>
     <p class="note">Subido ${esc(fecha(p.creado))}</p>
-    ${p.nota ? `<p class="note">Tu indicación: ${esc(p.nota)}</p>` : ''}
+    ${p.pedido_cambio ? `<p class="note">Tu pedido de cambio: ${esc(p.pedido_cambio)}</p>`
+      : p.nota ? `<p class="note">Tu indicación: ${esc(p.nota)}</p>` : ''}
     ${p.estado === 'error' ? '<p class="note">Algo falló con este. Ya nos llegó el aviso y lo revisamos.</p>' : ''}</div>`).join('')
     : '<p class="empty">No hay nada en proceso.</p>';
 
+  listosActuales = listos;
   $('l-listos').innerHTML = listos.length ? listos.map((p, i) => {
     const texto = [p.caption, p.hashtags].filter(Boolean).join('\n\n');
     const NOMBRE_SALIDA = {post: 'Post', historia: 'Historia', placa: 'Placa'};
@@ -338,6 +355,23 @@ function pintarListas() {
       ${texto ? `<div class="cap" id="cap-${i}">${esc(texto)}</div>` : ''}
       <div class="row">${texto ? `<button class="btn p" data-copiar="${i}">Copiar texto</button>` : ''}
       ${links.map(([n, id]) => `<a class="btn g" href="${ver(id)}" target="_blank" rel="noopener">${n}</a>`).join('')}</div>
+      ${['listo', 'publicado'].includes(p.estado) ? `<div class="row">
+        ${texto ? `<button class="btn g" data-editar="${i}">Editar texto</button>` : ''}
+        ${(p.cambios || 0) < MAX_CAMBIOS ? `<button class="btn g" data-cambio="${i}">Pedir cambio</button>` : ''}</div>
+      ${(p.cambios || 0) >= MAX_CAMBIOS ? '<p class="note">Ya usaste los 2 cambios de esta pieza. Si necesitás algo más, escribinos.</p>' : ''}
+      <div class="panel" id="ed-${i}" hidden>
+        <label class="lbl" for="ed-cap-${i}" style="margin-top:0">Texto</label>
+        <textarea id="ed-cap-${i}" maxlength="2200"></textarea>
+        <label class="lbl" for="ed-has-${i}">Hashtags</label>
+        <input type="text" id="ed-has-${i}" maxlength="500">
+        <div class="row"><button class="btn p" data-guardar="${i}">Guardar texto</button><button class="btn g" data-cerrar="${i}">Cancelar</button></div>
+      </div>
+      <div class="panel" id="cb-${i}" hidden>
+        <label class="lbl" for="cb-txt-${i}" style="margin-top:0">¿Qué querés cambiar? Lo rehacemos con tu pedido.
+          <small>(te ${MAX_CAMBIOS - (p.cambios || 0) === 1 ? 'queda 1 cambio' : 'quedan ' + (MAX_CAMBIOS - (p.cambios || 0)) + ' cambios'} para esta pieza, no descuentan de tu plan)</small></label>
+        <textarea id="cb-txt-${i}" maxlength="600" placeholder="Ej: nombrá la promo de esta semana, hacelo más corto, no digas tal cosa"></textarea>
+        <div class="row"><button class="btn p" data-enviar="${i}">Pedir cambio</button><button class="btn g" data-cerrar="${i}">Cancelar</button></div>
+      </div>` : ''}
       <p class="note" id="msg-${i}" aria-live="polite"></p></div>`;
   }).join('') : '<p class="empty">Cuando tu contenido esté listo, aparece acá.</p>';
 
@@ -347,7 +381,35 @@ function pintarListas() {
 }
 
 $('l-listos').addEventListener('click', async e => {
-  const i = e.target.dataset && e.target.dataset.copiar;
+  const ds = e.target.dataset || {};
+  const p = (k) => listosActuales[ds[k]];
+  if (ds.editar != null) {
+    const x = p('editar'), i = ds.editar;
+    $('ed-cap-' + i).value = x.caption || ''; $('ed-has-' + i).value = x.hashtags || '';
+    $('cb-' + i).hidden = true; $('ed-' + i).hidden = false; editando = true; $('ed-cap-' + i).focus(); return;
+  }
+  if (ds.cambio != null) {
+    const i = ds.cambio;
+    $('ed-' + i).hidden = true; $('cb-' + i).hidden = false; editando = true; $('cb-txt-' + i).focus(); return;
+  }
+  if (ds.cerrar != null) {
+    $('ed-' + ds.cerrar).hidden = true; $('cb-' + ds.cerrar).hidden = true; editando = false; return;
+  }
+  if (ds.guardar != null || ds.enviar != null) {
+    const i = ds.guardar ?? ds.enviar, x = listosActuales[i], b = e.target;
+    b.disabled = true; $('msg-' + i).textContent = 'Guardando…';
+    try {
+      if (ds.guardar != null) {
+        await rpc('editar_texto', {p_reel_id: x.id, p_caption: $('ed-cap-' + i).value, p_hashtags: $('ed-has-' + i).value});
+        editando = false; await cargar(); $('msg-' + i).textContent = 'Texto guardado.';
+      } else {
+        await rpc('pedir_cambio', {p_reel_id: x.id, p_pedido: $('cb-txt-' + i).value});
+        editando = false; await cargar(); show('proc');
+      }
+    } catch (err) { $('msg-' + i).textContent = err.message; b.disabled = false; }
+    return;
+  }
+  const i = ds.copiar;
   if (i == null) return;
   try { await navigator.clipboard.writeText($('cap-' + i).textContent); $('msg-' + i).textContent = 'Texto copiado. Pegalo al publicar.'; }
   catch (_) { $('msg-' + i).textContent = 'No pude copiar: mantené apretado el texto y copialo a mano.'; }
@@ -433,7 +495,7 @@ async function cargar() {
   try {
     await cargar();
     $('cargando').hidden = true; show('subir');
-    setInterval(() => { if (!subiendo && !document.hidden) cargar().catch(() => {}); }, 60000);
+    setInterval(() => { if (!subiendo && !editando && !document.hidden) cargar().catch(() => {}); }, 60000);
   } catch (e) {
     $('cargando').hidden = true; $('fatal').hidden = false;
     $('fatal').textContent = e.message;
