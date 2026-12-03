@@ -54,13 +54,18 @@ textarea{width:100%;font:16px Inter,sans-serif;padding:12px;border:1px solid #c3
 .row .btn{flex:1;min-width:110px;padding:0 12px;font-size:14px;min-height:42px}
 .empty{text-align:center;color:var(--mut);font-size:14px;padding:40px 10px}
 nav{position:fixed;bottom:0;left:0;right:0;background:#fff;border-top:1px solid var(--line);z-index:3}
-nav div{max-width:520px;margin:0 auto;display:grid;grid-template-columns:repeat(3,1fr);padding-bottom:env(safe-area-inset-bottom)}
+nav div{max-width:520px;margin:0 auto;display:grid;grid-template-columns:repeat(4,1fr);padding-bottom:env(safe-area-inset-bottom)}
 nav button{font:600 13px Inter,sans-serif;background:none;border:0;padding:12px 4px;min-height:56px;color:var(--mut);cursor:pointer;position:relative}
 nav button[aria-selected=true]{color:var(--pet)}
 nav button[aria-selected=true]::after{content:"";position:absolute;left:30%;right:30%;top:0;height:3px;border-radius:0 0 3px 3px;background:var(--pet)}
 .badge{display:inline-block;min-width:18px;padding:0 5px;border-radius:9px;background:var(--coral);color:#fff;font-size:11px;margin-left:4px}
 .badge[hidden]{display:none}
 .center{text-align:center;padding:60px 20px;color:var(--mut)}
+.aviso{background:#fff4e5;border-radius:14px;padding:12px 14px;font-size:14px;margin-bottom:14px}
+.aviso button{margin-top:8px}
+input[type=text],select{width:100%;font:16px Inter,sans-serif;padding:12px;border:1px solid #c3d6dc;border-radius:12px;background:#fff}
+#v-negocio small{color:var(--mut)}
+.ok{color:var(--ok);font-size:14px;margin-top:10px}
 </style>
 </head>
 <body>
@@ -71,6 +76,10 @@ nav button[aria-selected=true]::after{content:"";position:absolute;left:30%;righ
     <div id="fatal" class="center" hidden></div>
 
     <section id="v-subir" hidden>
+      <div class="aviso" id="aviso-ctx" hidden>
+        <b>Contanos de tu negocio.</b> Así los textos de tus videos le hablan a tu público y no salen genéricos. Son 2 minutos.
+        <br><button type="button" class="btn p" id="ir-negocio">Completar Mi negocio</button>
+      </div>
       <div class="cupo" id="cupo"></div>
       <div class="regalo" id="regalo" hidden></div>
       <div class="switch" role="group" aria-label="Qué querés subir">
@@ -86,7 +95,7 @@ nav button[aria-selected=true]::after{content:"";position:absolute;left:30%;righ
         <p class="note" id="fname"></p>
       </div>
       <label class="lbl" for="nota">¿Querés comunicar algo en especial? Una promo, un evento, un sorteo, un aniversario… (opcional)</label>
-      <textarea id="nota" maxlength="1000" placeholder="Ej: este domingo 2x1 en vermut de 11 a 12"></textarea>
+      <textarea id="nota" maxlength="1000" placeholder="Ej: una promo, un evento o una novedad que quieras destacar"></textarea>
       <button class="btn p full" id="send" disabled>Enviar a editar</button>
       <div class="bar" id="bar" hidden><i></i></div>
       <p class="note" id="estado" aria-live="polite"></p>
@@ -95,17 +104,54 @@ nav button[aria-selected=true]::after{content:"";position:absolute;left:30%;righ
 
     <section id="v-proc" hidden><div id="l-proc"></div></section>
     <section id="v-listos" hidden><div id="l-listos"></div></section>
+
+    <section id="v-negocio" hidden>
+      <h2>Mi negocio</h2>
+      <p class="note">Con esto escribimos los textos de tus videos y fotos. Cuanto más concreto, mejor le hablan a tu público. Lo podés cambiar cuando quieras.</p>
+      <form id="f-negocio">
+        <label class="lbl" for="c-que">¿A qué se dedica tu negocio? *</label>
+        <input type="text" id="c-que" maxlength="200" required placeholder="Ej: clínica veterinaria, pulpería, peluquería">
+        <label class="lbl" for="c-desc">Contalo en una o dos frases</label>
+        <textarea id="c-desc" maxlength="400" placeholder="Qué hacen, desde cuándo, qué ofrecen"></textarea>
+        <label class="lbl" for="c-pub">¿A quién le querés hablar? <small>(tu cliente ideal)</small></label>
+        <textarea id="c-pub" maxlength="400" placeholder="Ej: familias de la zona que trabajan y necesitan algo rápido"></textarea>
+        <label class="lbl" for="c-dif">¿Qué te diferencia de otros?</label>
+        <textarea id="c-dif" maxlength="400" placeholder="Lo que tus clientes valoran de vos"></textarea>
+        <label class="lbl" for="c-obj">¿Qué querés lograr con tus redes?</label>
+        <textarea id="c-obj" maxlength="300" placeholder="Ej: más turnos, más reservas, que te conozcan en el barrio"></textarea>
+        <label class="lbl" for="c-evi">¿Algo que NO querés que digamos? <small>(opcional)</small></label>
+        <textarea id="c-evi" maxlength="300" placeholder="Palabras, temas o promesas que prefieras evitar"></textarea>
+        <label class="lbl" for="c-tono">¿Cómo le hablás a tus clientes?</label>
+        <select id="c-tono">
+          <option value="cercano y simple, español rioplatense">Cercano y simple</option>
+          <option value="cálido y familiar, español rioplatense">Cálido y familiar</option>
+          <option value="divertido y con humor, español rioplatense">Divertido</option>
+          <option value="profesional y claro, español rioplatense">Profesional</option>
+          <option value="elegante y cuidado, español rioplatense">Elegante</option>
+        </select>
+        <label class="lbl" for="c-ej">Un ejemplo de algo que comunicarías <small>(opcional, te lo mostramos de guía al subir)</small></label>
+        <input type="text" id="c-ej" maxlength="120" placeholder="Ej: esta semana, 10% de descuento en tu primera visita">
+        <button class="btn p full" id="c-guardar" type="submit">Guardar</button>
+        <p class="ok" id="c-ok" aria-live="polite"></p>
+        <p class="err" id="c-err" role="alert"></p>
+      </form>
+    </section>
   </main>
   <nav><div role="tablist" aria-label="Secciones">
     <button role="tab" id="t-subir" aria-selected="true">Subir</button>
     <button role="tab" id="t-proc" aria-selected="false">En proceso<span class="badge" id="b-proc" hidden></span></button>
     <button role="tab" id="t-listos" aria-selected="false">Listos<span class="badge" id="b-listos" hidden></span></button>
+    <button role="tab" id="t-negocio" aria-selected="false">Mi negocio</button>
   </div></nav>
 </div>
 <script>
 'use strict';
 // Dirección de la API (flujo "Multiredes: página de subida" en n8n)
 const API = 'https://n8n-fg3m.srv2056463.hstgr.cloud/webhook/multiredes-api';
+
+// Guardar "Mi negocio" va directo a Supabase (función guardar_contexto, solo funciona con el link del cliente)
+const SB = 'https://smmmbtmhcceivjipnfxe.supabase.co/rest/v1/rpc/guardar_contexto';
+const SB_KEY = 'sb_publishable_yJEbP-D2AxCGDryw0C8Mag_GYdU1xAy';
 
 const $ = id => document.getElementById(id);
 const token = new URLSearchParams(location.search).get('t') || '';
@@ -124,7 +170,7 @@ async function api(accion, extra = {}) {
 }
 
 // ---------- pestañas ----------
-const tabs = ['subir', 'proc', 'listos'];
+const tabs = ['subir', 'proc', 'listos', 'negocio'];
 function show(t) { for (const x of tabs) { $('t-' + x).setAttribute('aria-selected', x === t); $('v-' + x).hidden = x !== t; } }
 for (const x of tabs) $('t-' + x).addEventListener('click', () => { if (datos) show(x); });
 
@@ -324,6 +370,46 @@ function pintarCupo() {
   $('regalo').textContent = regalos.length ? '🎁 Tenés un carrusel de regalo: subí de 2 a 10 fotos y no cuenta en tu cupo.' : '';
 }
 
+// ---------- Mi negocio ----------
+let negocioCargado = false;
+const TONOS = [...document.querySelectorAll('#c-tono option')].map(o => o.value);
+function pintarNegocio() {
+  const c = datos.contexto || {};
+  $('aviso-ctx').hidden = !!datos.contexto_completo;
+  $('nota').placeholder = c.ejemplo ? (/^ej/i.test(c.ejemplo) ? c.ejemplo : 'Ej: ' + c.ejemplo)
+                                    : 'Ej: una promo, un evento o una novedad que quieras destacar';
+  if (negocioCargado) return;   // no pisar lo que el cliente está escribiendo
+  negocioCargado = true;
+  $('c-que').value = c.que_hace || ''; $('c-desc').value = c.descripcion || '';
+  $('c-pub').value = c.publico || ''; $('c-dif').value = c.diferencial || '';
+  $('c-obj').value = c.objetivo || ''; $('c-evi').value = c.evitar || ''; $('c-ej').value = c.ejemplo || '';
+  if (TONOS.includes(datos.tono)) $('c-tono').value = datos.tono;
+}
+$('ir-negocio').addEventListener('click', () => show('negocio'));
+$('f-negocio').addEventListener('submit', async e => {
+  e.preventDefault();
+  $('c-ok').textContent = ''; $('c-err').textContent = '';
+  if (!$('c-que').value.trim()) { $('c-err').textContent = 'Contanos a qué se dedica tu negocio.'; return; }
+  if (!$('c-pub').value.trim()) { $('c-err').textContent = 'Contanos a quién le querés hablar: es lo que más mejora los textos.'; return; }
+  $('c-guardar').disabled = true; $('c-guardar').textContent = 'Guardando…';
+  try {
+    const r = await fetch(SB, {method: 'POST',
+      headers: {'Content-Type': 'application/json', apikey: SB_KEY, Authorization: 'Bearer ' + SB_KEY},
+      body: JSON.stringify({p_token: token, p_contexto: {
+        que_hace: $('c-que').value, descripcion: $('c-desc').value, publico: $('c-pub').value,
+        diferencial: $('c-dif').value, objetivo: $('c-obj').value, evitar: $('c-evi').value,
+        ejemplo: $('c-ej').value, tono: $('c-tono').value}})});
+    const j = await r.json().catch(() => ({}));
+    if (!r.ok || !j.ok) throw new Error(j.error || j.message || 'No se pudo guardar');
+    $('c-ok').textContent = '¡Listo! Desde el próximo video usamos esto para tus textos.';
+    await cargar();
+  } catch (err) {
+    $('c-err').textContent = err.message;
+  } finally {
+    $('c-guardar').disabled = false; $('c-guardar').textContent = 'Guardar';
+  }
+});
+
 async function cargar() {
   const d = await api('info');
   if (!d.ok) throw new Error(d.error || 'Link no válido');
@@ -331,7 +417,7 @@ async function cargar() {
   document.title = d.nombre + ' · ' + d.servicio;
   $('h-nombre').textContent = d.nombre;
   $('h-plan').textContent = d.servicio + ' · Plan ' + d.plan;
-  pintarCupo(); pintarListas();
+  pintarCupo(); pintarListas(); pintarNegocio();
   if (!d.activo) {
     $('send').disabled = true;
     $('error').textContent = 'Tu cuenta está pausada. Escribinos para reactivarla.';
