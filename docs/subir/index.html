@@ -108,7 +108,9 @@ nav button[aria-selected=true]::after{content:"";position:absolute;left:30%;righ
 const API = 'https://n8n-fg3m.srv2056463.hstgr.cloud/webhook/multiredes-api';
 
 const $ = id => document.getElementById(id);
-const token = new URLSearchParams(location.search).get('t') || '';
+// El token se busca en todo el link: WhatsApp y otras apps a veces le agregan algo al final (un punto, espacios, texto)
+const token = ((() => { try { return decodeURIComponent(location.href); } catch (_) { return location.href; } })()
+  .match(/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/i) || [''])[0].toLowerCase();
 let datos = null, modo = 'video', archivos = [], subiendo = false;
 
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
